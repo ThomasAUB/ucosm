@@ -87,6 +87,14 @@ namespace ucosm {
          */
         void run() override;
 
+        /**
+         * @brief Tells if a task is currently ready to run.
+         *
+         * @return true if a task is ready to run.
+         * @return false otherwise.
+         */
+        bool hasReadyTask() const;
+
     protected:
 
         using base_t = IScheduler<IPeriodicTask, sched_task_t>;
@@ -174,6 +182,16 @@ namespace ucosm {
 
             this->insertByDeadline(task);
         }
+    }
+
+    template<typename sched_rank_t>
+    bool PeriodicScheduler<sched_rank_t>::hasReadyTask() const {
+
+        if (this->mTasks.empty()) {
+            return false;
+        }
+
+        return this->isDue(this->mTasks.front().getRank(), mGetTick());
     }
 
 }
