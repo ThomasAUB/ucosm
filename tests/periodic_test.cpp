@@ -42,9 +42,13 @@ TEST_CASE("Periodic task test") {
         t2.setPeriod(0xFF);
         t3.setPeriod(0xFF);
 
+        CHECK(sched.hasReadyTask());
+
         sched.setDelay(t1, 0x000000FF);
         sched.setDelay(t2, 0xFFFFFFFF - 10);
         sched.setDelay(t3, 0xFFFFFFFF - 1);
+
+        CHECK(!sched.hasReadyTask());
 
         sched.run();
 
@@ -52,9 +56,15 @@ TEST_CASE("Periodic task test") {
         CHECK(t2.mRunCounter == 0);
         CHECK(t3.mRunCounter == 0);
 
+        CHECK(!sched.hasReadyTask());
+
         sClock = 256;
 
+        CHECK(sched.hasReadyTask());
+
         sched.run();
+
+        CHECK(!sched.hasReadyTask());
 
         CHECK(t1.mRunCounter == 1);
         CHECK(t2.mRunCounter == 0);
@@ -62,7 +72,11 @@ TEST_CASE("Periodic task test") {
 
         sClock = 0xFFFFFFFF - 9;
 
+        CHECK(sched.hasReadyTask());
+
         sched.run();
+
+        CHECK(!sched.hasReadyTask());
 
         CHECK(t1.mRunCounter == 1);
         CHECK(t2.mRunCounter == 1);
@@ -71,7 +85,11 @@ TEST_CASE("Periodic task test") {
         // scheduler got stuck for a while
         sClock = 5;
 
+        CHECK(sched.hasReadyTask());
+
         sched.run();
+
+        CHECK(!sched.hasReadyTask());
 
         CHECK(t1.mRunCounter == 1);
         CHECK(t2.mRunCounter == 1);
@@ -251,7 +269,7 @@ TEST_CASE("Periodic task test") {
         static uint32_t sClock = 0;
 
         ucosm::PeriodicScheduler sched(
-            +[]() { return sClock; }
+            +[] () { return sClock; }
         );
 
         Task t;
@@ -283,7 +301,7 @@ TEST_CASE("Periodic task test") {
         static uint32_t sClock = 0;
 
         ucosm::PeriodicScheduler sched(
-            +[]() { return sClock; }
+            +[] () { return sClock; }
         );
 
         Task t0;
@@ -329,7 +347,7 @@ TEST_CASE("Periodic task test") {
         static uint32_t sClock = 0;
 
         ucosm::PeriodicScheduler sched(
-            +[]() { return sClock; }
+            +[] () { return sClock; }
         );
 
         Task t;
@@ -358,7 +376,7 @@ TEST_CASE("Periodic task test") {
         };
 
         ucosm::PeriodicScheduler sched(
-            +[]() -> uint32_t { return 0; }
+            +[] () -> uint32_t { return 0; }
         );
 
         Task t;
