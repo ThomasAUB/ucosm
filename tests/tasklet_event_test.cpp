@@ -591,6 +591,57 @@ TEST_CASE("TaskletEvent - a waiter signaled during a dispatch runs before lower 
     CHECK(log == std::vector<int> { 1, 0, 2 });
 }
 
+TEST_CASE("TaskletEvent - a waiter signaled during a dispatch runs after queued equal ones") {
+
+    resetHarness();
+    TaskletScheduler sched(event_backend);
+    TaskletEvent start;
+    TaskletEvent late;
+
+    std::vector<int> log;
+
+    struct SignalTask : ITasklet {
+        SignalTask(int inID, std::vector<int>& outLog, TaskletEvent& inEvent) :
+            mID(inID), mLog(outLog), mEvent(inEvent) {}
+        void run() override {
+            mLog.push_back(mID);
+            mEvent.signal();
+        }
+        int mID;
+        std::vector<int>& mLog;
+        TaskletEvent& mEvent;
+    } first(0, log, late);
+
+    RecordTask queuedMid(1, log);
+    RecordTask queuedLow(2, log);
+    RecordTask lateHigh(3, log);
+    RecordTask lateMid(4, log);
+
+    first.setPriority(0);
+    queuedMid.setPriority(2);
+    queuedLow.setPriority(3);
+    lateHigh.setPriority(1);
+    lateMid.setPriority(2);
+
+    first.waitForEvent(start);
+    queuedMid.waitForEvent(start);
+    queuedLow.waitForEvent(start);
+    lateHigh.waitForEvent(late);
+    lateMid.waitForEvent(late);
+
+    REQUIRE(sched.addTask(first));
+    REQUIRE(sched.addTask(queuedMid));
+    REQUIRE(sched.addTask(queuedLow));
+    REQUIRE(sched.addTask(lateHigh));
+    REQUIRE(sched.addTask(lateMid));
+
+    start.signal();
+    pump();
+
+    // lateMid has the priority of queuedMid, which was queued first
+    CHECK(log == std::vector<int> { 0, 3, 1, 4, 2 });
+}
+
 TEST_CASE("TaskletEvent - a signal to a waiter queued in the dispatch isn't dropped") {
 
     resetHarness();

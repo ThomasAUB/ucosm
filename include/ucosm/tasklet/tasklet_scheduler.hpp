@@ -810,8 +810,8 @@ namespace ucosm {
             return;
         }
 
-        // inList goes before ioList
-        if (inList.rbegin()->getRank() <= ioList.begin()->getRank()) {
+        // inList goes before ioList, unless ranks are equal, to keep FIFO order
+        if (inList.rbegin()->getRank() < ioList.begin()->getRank()) {
             ioList.splice(ioList.begin(), inList);
             return;
         }
