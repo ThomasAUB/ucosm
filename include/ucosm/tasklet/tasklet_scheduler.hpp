@@ -276,10 +276,12 @@ namespace ucosm {
         // called from the dispatch context
         void run() override;
 
-        // Sorts a task by plain rank, for the priority-ranked lists.
-        static void insertSort(task_list_t& inList, itask_t& inTask);
-
-        static void mergeSortedLists(task_list_t& ioList, task_list_t& inList);
+        // Orders tasks by plain rank, for the priority-ranked lists.
+        struct RankLess {
+            bool operator()(const itask_t& inA, const itask_t& inB) const {
+                return inA.getRank() < inB.getRank();
+            }
+        };
 
         void pushReadyEventTasks(task_list_t& ioList);
 
@@ -437,8 +439,8 @@ namespace ucosm {
             return true;
         }
 
-        // the task may already wait for this event : insertSort() must not
-        // meet it while walking the waiters
+        // unlinked first, so that a task that can't wait for its event
+        // doesn't stay in its previous list
         inTask.ITasklet::removeTask();
 
         return waitForEventLocked(inTask);
@@ -502,7 +504,7 @@ namespace ucosm {
         }
 
         inTask.setRank(inTask.getPriority());
-        insertSort(event.mWaiters, inTask);
+        event.mWaiters.insert_sorted(inTask, RankLess {});
 
         return true;
     }
@@ -548,7 +550,7 @@ namespace ucosm {
                 releaseEventLocked(event);
             }
             else {
-                mergeSortedLists(ioList, event.mWaiters);
+                ioList.merge(event.mWaiters, RankLess {});
             }
 
             const uatom::CriticalSection cs;
@@ -673,7 +675,7 @@ namespace ucosm {
             // run() anchors the next deadline on it, not on dispatch time
             pendTask.setScheduledDeadline(node.getRank());
             pendTask.setRank(pendTask.getPriority());
-            insertSort(ioList, pendTask);
+            ioList.insert_sorted(pendTask, RankLess {});
 
             it = nextIt;
         }
@@ -767,70 +769,6 @@ namespace ucosm {
         }
 
         this->mCurrentTask = nullptr;
-    }
-
-    inline void TaskletScheduler::insertSort(task_list_t& inList, itask_t& inTask) {
-
-        const auto rank = inTask.getRank();
-
-        if (inList.empty()) {
-            inList.push_front(inTask);
-            return;
-        }
-
-        const auto frontRank = inList.begin()->getRank();
-        if (rank < frontRank) {
-            inList.push_front(inTask);
-            return;
-        }
-
-        // walked from the back to keep FIFO order for equal ranks
-        auto it = inList.rbegin();
-        while (it->getRank() > rank) {
-            ++it;
-        }
-
-        inList.insert_after(task_list_t::iterator(&*it), inTask);
-    }
-
-    inline void TaskletScheduler::mergeSortedLists(task_list_t& ioList, task_list_t& inList) {
-
-        if (inList.empty()) {
-            return;
-        }
-
-        if (ioList.empty()) {
-            ioList.splice(ioList.end(), inList);
-            return;
-        }
-
-        // inList goes after ioList
-        if (inList.begin()->getRank() >= ioList.rbegin()->getRank()) {
-            ioList.splice(ioList.end(), inList);
-            return;
-        }
-
-        // inList goes before ioList, unless ranks are equal, to keep FIFO order
-        if (inList.rbegin()->getRank() < ioList.begin()->getRank()) {
-            ioList.splice(ioList.begin(), inList);
-            return;
-        }
-
-        auto it_io = ioList.begin();
-        while (!inList.empty()) {
-            auto& inNode = *inList.begin();
-
-            while (it_io != ioList.end() && it_io->getRank() <= inNode.getRank()) {
-                ++it_io;
-            }
-
-            if (it_io == ioList.end()) {
-                ioList.splice(ioList.end(), inList);
-                break;
-            }
-
-            ioList.insert_before(it_io, *inList.begin());
-        }
     }
 
     inline bool TaskletScheduler::updateNextTimerLocked(tick_t& outDeadline) {
